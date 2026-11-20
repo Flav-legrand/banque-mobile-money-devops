@@ -1,0 +1,71 @@
+# Pipeline CI/CD : se déclenche à chaque "git push"
+name: CI-CD Banque Mobile Money
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # ===================== 1. CI : construire et TESTER =====================
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Créer le fichier .env (identifiants de test)
+        run: |
+          echo "POSTGRES_USER=banque"           >  .env
+          echo "POSTGRES_PASSWORD=ci_test_only" >> .env
+          echo "POSTGRES_DB=banque"             >> .env
+
+      - name: Démarrer toute la plateforme
+        run: docker compose up -d --build
+
+      - name: Attendre que la passerelle réponde
+        run: |
+          for i in $(seq 1 30); do curl -sf http://localhost:8090/ && exit 0; sleep 2; done
+          docker compose logs; exit 1
+
+      - name: Lancer les tests d'intégration
+        run: |
+          pip install -r tests/requirements.txt
+          pytest -v tests/
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs
+
+  # ===================== 2. CD : publier les images =====================
+  publier-images:
+    needs: tests                              # seulement si les tests passent
+    if: github.ref == 'refs/heads/main'       # seulement sur la branche main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [comptes, virements, mobile-money]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nom du registre en minuscules
+        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
+      - name: Connexion à GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier l'image ${{ matrix.service }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/${{ matrix.service }}
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER }}/banque-${{ matrix.service }}:latest
+            ghcr.io/${{ env.OWNER }}/banque-${{ matrix.service }}:${{ github.sha }}
