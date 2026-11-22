@@ -69,3 +69,36 @@ jobs:
           tags: |
             ghcr.io/${{ env.OWNER }}/banque-${{ matrix.service }}:latest
             ghcr.io/${{ env.OWNER }}/banque-${{ matrix.service }}:${{ github.sha }}
+
+  # ===================== 3. CD : déployer sur AWS EC2 =====================
+  deployer-ec2:
+    needs: publier-images                     # seulement si les images sont publiées
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copier les fichiers de déploiement sur le serveur
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "docker-compose.prod.yml,gateway/nginx.conf"
+          target: "/home/ubuntu/banque"
+
+      - name: Mettre à jour la plateforme sur le serveur
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/banque
+            printf "POSTGRES_USER=banque\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=banque\n" "${{ secrets.POSTGRES_PASSWORD }}" > .env
+            chmod 600 .env
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f
+            sleep 10
+            curl -sf http://localhost/ && echo "DEPLOIEMENT OK"
