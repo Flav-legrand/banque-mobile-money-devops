@@ -13,5 +13,5 @@ Architecture cible (construite étape par étape) :
 3. Service « virements »                     (fait)
 4. Service « mobile-money »                  (fait)
 5. Passerelle Nginx                           (fait)
-6. Pipeline CI/CD (GitHub Actions)           <- ÉTAPE ACTUELLE
-7. Déploiement sur AWS EC2
+6. Pipeline CI/CD (GitHub Actions)           (fait)
+7. Déploiement sur AWS EC2                    <- ÉTAPE ACTUELLE
