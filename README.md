@@ -1,4 +1,4 @@
-# Legrand$ — Plateforme bancaire & Mobile Money (Projet 1 : Docker)
+# Legrand$ — Plateforme bancaire & Mobile Money (Docker puis Kubernetes)
 
 Application bancaire de la marque **Legrand** : comptes, virements et passerelle Mobile Money
 (MTN MoMo / Airtel Money, Congo-Brazzaville), construite en microservices avec une chaîne DevOps complète.
@@ -34,7 +34,35 @@ Nginx interroge le service auth (`auth_request`) avant chaque requête. Sans jet
 9. Authentification (fait) : connexion des agents, jetons JWT (8 h), rôles admin / agent,
    mots de passe hachés (PBKDF2), limitation des tentatives de connexion (Nginx)
 
-Prochain projet : la même plateforme orchestrée avec **Kubernetes**.
+10. Projet 2 : la même plateforme orchestrée avec **Kubernetes** (k3s sur AWS EC2) (fait)
+
+## Projet 2 — Kubernetes (`kubernetes/`)
+
+Les mêmes images Docker (publiées sur GHCR) sont déployées sur un cluster **k3s** installé sur une EC2 t3.small.
+
+| Fichier | Objets Kubernetes | Rôle |
+|---|---|---|
+| `00-namespace.yaml` | Namespace `legrand` | range tous les objets de l'application |
+| `10-postgres.yaml` | StatefulSet + PersistentVolumeClaim + Service | base de données avec disque persistant (2 Gi) |
+| `20` à `23-*.yaml` | Deployment + Service | auth, comptes, virements, mobile-money (sondes `/sante`, limites CPU/mémoire) |
+| `30-interface.yaml` | Deployment + Service | interface React |
+| `40-passerelle.yaml` | Deployment (2 copies) + Service + Ingress | Nginx (même `nginx.conf`, via ConfigMap) exposé par Traefik sur le port 80 |
+| `50-autoscaling.yaml` | HorizontalPodAutoscaler | 1 à 3 copies de comptes et virements selon le CPU |
+
+Les mots de passe sont dans un **Secret** Kubernetes créé par le pipeline à partir des secrets GitHub.
+
+**Pipeline** (`.github/workflows/deploy-k8s.yml`) : quand le pipeline Docker a réussi sur `main`, il copie les manifestes
+sur le serveur, remplace `IMAGE_TAG` par le SHA du commit (images immuables), applique avec `kubectl` et attend que
+chaque déploiement soit prêt (`kubectl rollout status`).
+
+Commandes utiles sur le serveur :
+
+```bash
+kubectl -n legrand get pods,svc,ingress,hpa      # état de l'application
+kubectl -n legrand logs deploy/virements          # journaux d'un service
+kubectl -n legrand rollout undo deploy/comptes    # revenir à la version précédente
+kubectl -n legrand scale deploy/interface --replicas=2
+```
 
 ## Lancer en local
 
@@ -60,5 +88,6 @@ Pour modifier l'interface avec rechargement instantané : `cd frontend && npm in
 2. **publier-images** : publie les 5 images (`auth`, `comptes`, `virements`, `mobile-money`, `interface`) sur GitHub Container Registry.
 3. **deployer-ec2** : se connecte en SSH au serveur EC2, télécharge les nouvelles images et redémarre la plateforme.
 
-Secrets GitHub nécessaires : `EC2_HOST`, `EC2_SSH_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`
+Secrets GitHub nécessaires : `EC2_HOST`, `EC2_SSH_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`,
+et `K8S_HOST` (adresse IP du serveur k3s) pour le projet 2
 (mot de passe du compte `admin` ; lettres, chiffres, `-` `_` `.` uniquement).
