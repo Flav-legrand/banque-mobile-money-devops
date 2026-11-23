@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Images immuables : on déploie exactement les images construites pour ce commit
-      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+      TAG: ${{ github.event.workflow_run.head_sha || 'latest' }}
     steps:
       - name: Récupérer le code du commit testé
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Mettre le tag des images dans les manifestes
         run: |
@@ -74,7 +74,7 @@ jobs:
             kubectl apply -f kubernetes/
             # La passerelle relit sa configuration ; auth relit le mot de passe admin
             kubectl -n legrand rollout restart deployment/passerelle deployment/auth
-            kubectl -n legrand rollout status statefulset/postgres --timeout=300s
+            kubectl -n legrand rollout status statefulset/postgres --timeout=180s
             for d in auth comptes virements mobile-money interface passerelle; do
               kubectl -n legrand rollout status deployment/$d --timeout=300s
             done
@@ -93,6 +93,8 @@ jobs:
             export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
             echo "===== NOEUD =====";       kubectl get nodes -o wide; free -m
             echo "===== PODS / DISQUES ====="; kubectl -n legrand get pods,pvc -o wide
+            echo "===== POSTGRES ====="; kubectl -n legrand describe pod postgres-0 | tail -30
+            kubectl -n legrand logs postgres-0 --tail=60 || true
             echo "===== EVENEMENTS =====";  kubectl -n legrand get events --sort-by=.lastTimestamp | tail -40
             for p in $(kubectl -n legrand get pods --no-headers | grep -v Running | awk '{print $1}'); do
               echo "===== $p ====="; kubectl -n legrand describe pod $p | tail -25
