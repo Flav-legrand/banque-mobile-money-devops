@@ -81,3 +81,20 @@ jobs:
             kubectl -n legrand get pods,svc,ingress,hpa
             sleep 5
             curl -sf http://localhost/statut && echo && echo "DEPLOIEMENT KUBERNETES OK"
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.K8S_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+            echo "===== NOEUD =====";       kubectl get nodes -o wide; free -m
+            echo "===== PODS / DISQUES ====="; kubectl -n legrand get pods,pvc -o wide
+            echo "===== EVENEMENTS =====";  kubectl -n legrand get events --sort-by=.lastTimestamp | tail -40
+            for p in $(kubectl -n legrand get pods --no-headers | grep -v Running | awk '{print $1}'); do
+              echo "===== $p ====="; kubectl -n legrand describe pod $p | tail -25
+              kubectl -n legrand logs $p --all-containers --tail=30 || true
+            done
