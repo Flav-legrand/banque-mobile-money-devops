@@ -10,27 +10,32 @@ DB_URL = os.environ["DATABASE_URL"]
 
 app = FastAPI(title="Service Comptes")
 
+
 def connexion():
     return psycopg.connect(DB_URL)
+
 
 @app.on_event("startup")
 def creer_table():
     with connexion() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS comptes (
-                numero     VARCHAR(20) PRIMARY KEY,
-                titulaire  VARCHAR(100) NOT NULL,
-                solde      NUMERIC(15,2) NOT NULL DEFAULT 0 CHECK (solde >= 0)
+                numero    VARCHAR(20) PRIMARY KEY,
+                titulaire VARCHAR(100) NOT NULL,
+                solde     NUMERIC(15,2) NOT NULL DEFAULT 0 CHECK (solde >= 0)
             )""")
+
 
 class NouveauCompte(BaseModel):
     numero: str
     titulaire: str
     solde_initial: float = 0
 
+
 @app.get("/sante")
 def sante():
     return {"statut": "ok", "service": "comptes"}
+
 
 @app.post("/comptes")
 def creer_compte(c: NouveauCompte):
@@ -42,6 +47,16 @@ def creer_compte(c: NouveauCompte):
         except psycopg.errors.UniqueViolation:
             raise HTTPException(400, "Ce compte existe déjà")
     return {"message": "Compte créé", "numero": c.numero}
+
+
+# ---------- Étape 8 : liste des comptes (utilisée par l'interface Legrand$) ----------
+@app.get("/comptes")
+def lister_comptes():
+    with connexion() as conn:
+        lignes = conn.execute(
+            "SELECT numero, titulaire, solde FROM comptes ORDER BY numero").fetchall()
+    return [{"numero": l[0], "titulaire": l[1], "solde": float(l[2])} for l in lignes]
+
 
 @app.get("/comptes/{numero}")
 def lire_compte(numero: str):
@@ -60,6 +75,7 @@ class Transfert(BaseModel):
     destination: str
     montant: float
 
+
 @app.post("/interne/transfert")
 def transfert(t: Transfert):
     """Débit + crédit dans UNE SEULE transaction (ACID) :
@@ -68,7 +84,7 @@ def transfert(t: Transfert):
         raise HTTPException(400, "Montant invalide")
     if t.source == t.destination:
         raise HTTPException(400, "Source et destination identiques")
-    with connexion() as conn:          # le bloc 'with' = BEGIN ... COMMIT (ou ROLLBACK si erreur)
+    with connexion() as conn:  # le bloc 'with' = BEGIN ... COMMIT (ou ROLLBACK si erreur)
         # On VERROUILLE les deux comptes (FOR UPDATE) pour éviter deux virements simultanés
         lignes = conn.execute(
             "SELECT numero, solde FROM comptes WHERE numero IN (%s, %s) ORDER BY numero FOR UPDATE",
@@ -88,6 +104,7 @@ class Mouvement(BaseModel):
     numero: str
     montant: float
 
+
 @app.post("/interne/credit")
 def crediter(m: Mouvement):
     if m.montant <= 0:
@@ -97,6 +114,7 @@ def crediter(m: Mouvement):
         if r.rowcount == 0:
             raise HTTPException(404, "Compte introuvable")
     return {"message": "Compte crédité"}
+
 
 @app.post("/interne/debit")
 def debiter(m: Mouvement):
