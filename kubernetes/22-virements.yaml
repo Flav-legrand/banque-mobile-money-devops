@@ -1,0 +1,59 @@
+# Service VIREMENTS : appelle le service comptes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: virements
+  namespace: legrand
+  labels: {app: virements, marque: legrand}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: virements}
+  template:
+    metadata:
+      labels: {app: virements, marque: legrand}
+    spec:
+      # Attend que PostgreSQL accepte les connexions avant de démarrer le service
+      initContainers:
+        - name: attendre-postgres
+          image: postgres:16
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo 'attente de postgres'; sleep 2; done"]
+      containers:
+      - name: virements
+        image: ghcr.io/flav-legrand/banque-virements:IMAGE_TAG   # tag remplacé par le pipeline (SHA du commit)
+        imagePullPolicy: IfNotPresent
+        ports:
+          - containerPort: 8000
+        env:
+          - name: POSTGRES_USER
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_USER}}
+          - name: POSTGRES_PASSWORD
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_PASSWORD}}
+          - name: POSTGRES_DB
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_DB}}
+          - name: DATABASE_URL
+            value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+          - name: URL_COMPTES
+            value: http://comptes:8000          # le Service Kubernetes « comptes »
+        readinessProbe:                    # prêt à recevoir du trafic ?
+          httpGet: {path: /sante, port: 8000}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:                     # toujours vivant ? sinon Kubernetes le redémarre
+          httpGet: {path: /sante, port: 8000}
+          initialDelaySeconds: 20
+          periodSeconds: 20
+        resources:
+          requests: {cpu: 50m, memory: 96Mi}
+          limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: virements
+  namespace: legrand
+spec:
+  selector: {app: virements}
+  ports:
+    - port: 8000
+      targetPort: 8000
