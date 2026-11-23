@@ -3,7 +3,7 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: postgres
+  name: postgres-legrand
   namespace: legrand
   labels: {app: postgres, marque: legrand}
 spec:
@@ -22,6 +22,10 @@ spec:
         runAsUser: 999
         runAsGroup: 999
         fsGroup: 999
+        # Ubuntu 26.04 : le profil AppArmor par défaut de containerd bloque les signaux
+        # entre processus PostgreSQL (« could not signal for checkpoint: Permission denied »).
+        appArmorProfile:
+          type: Unconfined
       containers:
       - name: postgres
         image: postgres:16
