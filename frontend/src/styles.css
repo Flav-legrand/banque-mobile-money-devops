@@ -1,0 +1,149 @@
+/* Charte Legrand$ : vert profond + or, rappels du drapeau congolais */
+:root {
+  --vert-fonce: #0b3d2e;
+  --vert: #11624a;
+  --vert-clair: #e7f3ee;
+  --or: #f2c14e;
+  --or-fonce: #b8860b;
+  --rouge: #c0392b;
+  --fond: #f5f6f2;
+  --carte: #ffffff;
+  --texte: #1c2a24;
+  --gris: #6b7a72;
+  --bordure: #e2e6e1;
+  --ombre: 0 1px 2px rgba(11, 61, 46, 0.06), 0 4px 16px rgba(11, 61, 46, 0.06);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+
+.appli { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+
+/* ---------- Barre latérale ---------- */
+.barre {
+  background: linear-gradient(180deg, var(--vert-fonce), #072a20);
+  color: #fff;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-nom { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: 0.5px; color: #fff; }
+.logo-dollar { color: var(--or); }
+.logo-carte { flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.slogan { margin: 0 0 24px; color: var(--or); font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; }
+.barre nav { display: flex; flex-direction: column; gap: 4px; }
+.nav-lien {
+  display: flex; align-items: center; gap: 12px;
+  background: none; border: 0; color: rgba(255, 255, 255, 0.78);
+  padding: 11px 14px; border-radius: 10px; text-align: left; cursor: pointer; font-size: 15px;
+}
+.nav-lien:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.nav-lien.actif { background: var(--or); color: var(--vert-fonce); font-weight: 600; }
+.nav-icone { width: 18px; text-align: center; }
+.barre-pied { margin-top: auto; font-size: 13px; color: rgba(255, 255, 255, 0.7); display: flex; align-items: center; gap: 8px; }
+.pastille { width: 9px; height: 9px; border-radius: 50%; background: #999; }
+.pastille.verte { background: #2ecc71; box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.25); }
+.pastille.rouge { background: #e74c3c; }
+
+/* ---------- Contenu ---------- */
+.contenu { padding: 28px 36px; min-width: 0; }
+.entete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.entete h1 { margin: 0; font-size: 26px; color: var(--vert-fonce); }
+.pied { margin-top: 36px; color: var(--gris); font-size: 12px; text-align: center; }
+
+.grille-indicateurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+.indicateur {
+  background: var(--carte); border-radius: 14px; padding: 18px; box-shadow: var(--ombre);
+  display: flex; flex-direction: column; gap: 4px; border-top: 4px solid var(--vert);
+}
+.indicateur.or { border-top-color: var(--or); }
+.indicateur.vert { border-top-color: #009543; }
+.indicateur-libelle { color: var(--gris); font-size: 13px; }
+.indicateur-valeur { font-size: 24px; color: var(--vert-fonce); }
+.indicateur-detail { color: var(--gris); font-size: 12px; }
+
+.grille-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.grille-form { grid-template-columns: minmax(300px, 380px) 1fr; }
+
+.carte { background: var(--carte); border-radius: 14px; padding: 20px; box-shadow: var(--ombre); min-width: 0; }
+.carte-entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.carte-entete h2 { margin: 0; font-size: 17px; color: var(--vert-fonce); }
+
+/* ---------- Formulaires ---------- */
+.formulaire { display: flex; flex-direction: column; gap: 14px; }
+.formulaire label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gris); }
+input, select {
+  border: 1px solid var(--bordure); border-radius: 10px; padding: 10px 12px;
+  background: #fbfcfa; color: var(--texte); font-size: 15px; font-weight: 400;
+}
+input:focus, select:focus { outline: 2px solid var(--or); border-color: var(--or); }
+.recherche { padding: 7px 12px; font-size: 14px; max-width: 200px; }
+.aide { margin: -4px 0 0; font-size: 13px; color: var(--gris); }
+
+.bouton {
+  background: var(--vert); color: #fff; border: 0; border-radius: 10px;
+  padding: 12px 16px; font-weight: 600; cursor: pointer;
+}
+.bouton:hover:not(:disabled) { background: var(--vert-fonce); }
+.bouton:disabled { opacity: 0.55; cursor: not-allowed; }
+.bouton.secondaire { background: #fff; color: var(--vert-fonce); border: 1px solid var(--bordure); padding: 8px 14px; }
+.lien { background: none; border: 0; color: var(--vert); cursor: pointer; font-weight: 600; }
+
+.bascule { display: grid; grid-template-columns: 1fr 1fr; background: var(--vert-clair); border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+.bascule button { border: 0; background: none; padding: 9px 6px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--vert-fonce); }
+.bascule button.actif { background: #fff; font-weight: 600; box-shadow: var(--ombre); }
+
+.message { padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.message-ok { background: #e6f6ec; color: #1e7b45; }
+.message-erreur { background: #fdecea; color: var(--rouge); }
+
+/* ---------- Tableaux et listes ---------- */
+.table-defile { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--gris); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 10px; border-bottom: 1px solid var(--bordure); }
+td { padding: 10px; border-bottom: 1px solid var(--bordure); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; white-space: nowrap; }
+code { background: var(--vert-clair); color: var(--vert-fonce); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+
+.liste { list-style: none; margin: 0; padding: 0; }
+.liste li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--bordure); }
+.liste li:last-child { border-bottom: 0; }
+.liste li > div { display: flex; flex-direction: column; gap: 4px; }
+.droite { align-items: flex-end; text-align: right; }
+.sous { color: var(--gris); font-size: 12px; }
+.motif { display: block; color: var(--gris); font-size: 12px; margin-top: 3px; }
+.positif { color: #1e7b45; }
+.negatif { color: var(--rouge); }
+.vide { color: var(--gris); text-align: center; padding: 24px 0; margin: 0; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge-ok { background: #e6f6ec; color: #1e7b45; }
+.badge-ko { background: #fdecea; color: var(--rouge); }
+.badge-mtn { background: #ffcc00; color: #000; }
+.badge-airtel { background: #e40000; color: #fff; }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 1100px) {
+  .grille-indicateurs { grid-template-columns: repeat(2, 1fr); }
+  .grille-2, .grille-form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .appli { grid-template-columns: minmax(0, 1fr); }
+  .barre { position: static; height: auto; padding: 18px; }
+  .barre nav { flex-direction: row; overflow-x: auto; }
+  .nav-lien { white-space: nowrap; padding: 9px 12px; }
+  .slogan { margin-bottom: 10px; }
+  .barre-pied { margin-top: 10px; }
+  .contenu { padding: 18px; }
+  .grille-indicateurs { grid-template-columns: minmax(0, 1fr); }
+}
