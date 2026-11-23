@@ -16,6 +16,12 @@ spec:
       labels: {app: postgres, marque: legrand}
     spec:
       enableServiceLinks: false        # pas de variables d'env. automatiques (POSTGRES_PORT...)
+      # On démarre directement sous l'utilisateur « postgres » (uid 999) : l'image n'a plus besoin
+      # de « gosu » pour quitter root (gosu reste bloqué avec containerd 2.x sur les noyaux récents).
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
       - name: postgres
         image: postgres:16
