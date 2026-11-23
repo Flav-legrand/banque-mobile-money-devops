@@ -71,14 +71,17 @@ jobs:
             kubectl -n legrand create configmap passerelle-config \
               --from-file=default.conf=gateway/nginx.conf \
               --dry-run=client -o yaml | kubectl apply -f -
+            # Nettoyage de la première tentative (StatefulSet « postgres » jamais initialisé correctement)
+            kubectl -n legrand delete statefulset postgres --ignore-not-found
+            kubectl -n legrand delete pvc donnees-pg-postgres-0 --ignore-not-found --wait=false
             kubectl apply -f kubernetes/
             # Un pod postgres bloqué (jamais prêt) n'est pas remplacé tout seul par le StatefulSet : on le recrée
-            if ! kubectl -n legrand get pod postgres-0 -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null | grep -q true; then
-              kubectl -n legrand delete pod postgres-0 --ignore-not-found --wait=false
+            if ! kubectl -n legrand get pod postgres-legrand-0 -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null | grep -q true; then
+              kubectl -n legrand delete pod postgres-legrand-0 --ignore-not-found --wait=false
             fi
             # La passerelle relit sa configuration ; auth relit le mot de passe admin
             kubectl -n legrand rollout restart deployment/passerelle deployment/auth
-            kubectl -n legrand rollout status statefulset/postgres --timeout=180s
+            kubectl -n legrand rollout status statefulset/postgres-legrand --timeout=180s
             for d in auth comptes virements mobile-money interface passerelle; do
               kubectl -n legrand rollout status deployment/$d --timeout=300s
             done
@@ -97,10 +100,10 @@ jobs:
             export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
             echo "===== NOEUD =====";       kubectl get nodes -o wide; free -m
             echo "===== PODS / DISQUES ====="; kubectl -n legrand get pods,pvc -o wide
-            echo "===== POSTGRES ====="; kubectl -n legrand describe pod postgres-0 | tail -30
-            kubectl -n legrand logs postgres-0 --tail=60 || true
-            kubectl -n legrand logs postgres-0 --previous --tail=30 || true
-            kubectl -n legrand exec postgres-0 -- sh -c 'id; env | grep -E "^(PG|POSTGRES_(PORT|DB|USER))" ; for p in /proc/[0-9]*; do echo "$p $(tr "\0" " " < $p/cmdline)"; done; ls -la /var/lib/postgresql/data /var/lib/postgresql/data/pgdata 2>&1 | head -40; df -h /var/lib/postgresql/data' || true
+            echo "===== POSTGRES ====="; kubectl -n legrand describe pod postgres-legrand-0 | tail -30
+            kubectl -n legrand logs postgres-legrand-0 --tail=60 || true
+            kubectl -n legrand logs postgres-legrand-0 --previous --tail=30 || true
+            kubectl -n legrand exec postgres-legrand-0 -- sh -c 'id; env | grep -E "^(PG|POSTGRES_(PORT|DB|USER))" ; for p in /proc/[0-9]*; do echo "$p $(tr "\0" " " < $p/cmdline)"; done; ls -la /var/lib/postgresql/data /var/lib/postgresql/data/pgdata 2>&1 | head -40; df -h /var/lib/postgresql/data' || true
             echo "===== EVENEMENTS =====";  kubectl -n legrand get events --sort-by=.lastTimestamp | tail -40
             for p in $(kubectl -n legrand get pods --no-headers | grep -v Running | awk '{print $1}'); do
               echo "===== $p ====="; kubectl -n legrand describe pod $p | tail -25
