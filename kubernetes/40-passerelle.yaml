@@ -15,6 +15,7 @@ spec:
     metadata:
       labels: {app: passerelle, marque: legrand}
     spec:
+      enableServiceLinks: false        # pas de variables d'env. automatiques (POSTGRES_PORT...)
       containers:
       - name: nginx
         image: nginx:1.27-alpine

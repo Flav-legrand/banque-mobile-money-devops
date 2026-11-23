@@ -13,6 +13,7 @@ spec:
     metadata:
       labels: {app: mobile-money, marque: legrand}
     spec:
+      enableServiceLinks: false        # pas de variables d'env. automatiques (POSTGRES_PORT...)
       # Attend que PostgreSQL accepte les connexions avant de démarrer le service
       initContainers:
         - name: attendre-postgres

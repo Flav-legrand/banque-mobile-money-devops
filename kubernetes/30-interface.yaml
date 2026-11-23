@@ -13,6 +13,7 @@ spec:
     metadata:
       labels: {app: interface, marque: legrand}
     spec:
+      enableServiceLinks: false        # pas de variables d'env. automatiques (POSTGRES_PORT...)
       containers:
       - name: interface
         image: ghcr.io/flav-legrand/banque-interface:IMAGE_TAG   # tag remplacé par le pipeline (SHA du commit)

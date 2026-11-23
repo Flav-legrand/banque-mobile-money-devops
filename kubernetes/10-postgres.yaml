@@ -15,6 +15,7 @@ spec:
     metadata:
       labels: {app: postgres, marque: legrand}
     spec:
+      enableServiceLinks: false        # pas de variables d'env. automatiques (POSTGRES_PORT...)
       containers:
       - name: postgres
         image: postgres:16
