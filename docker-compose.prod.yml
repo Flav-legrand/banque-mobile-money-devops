@@ -5,13 +5,27 @@ services:
   # ---- Base de données PostgreSQL ----
   postgres:
     image: postgres:16
-    env_file: .env                     # utilisateur, mot de passe, nom de la base
+    environment:                       # utilisateur, mot de passe, nom de la base (lus dans .env)
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - donnees_pg:/var/lib/postgresql/data   # les données sont gardées ici
     healthcheck:                       # Docker vérifie que la base est prête
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       retries: 10
+
+  # ---- Service Auth : connexion des agents (jetons JWT) ----
+  auth:
+    image: ghcr.io/flav-legrand/banque-auth:latest
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}   # mot de passe du compte « admin »
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
   # ---- Service Comptes ----
   comptes:
@@ -66,6 +80,7 @@ services:
       - virements
       - mobile-money
       - interface
+      - auth
     restart: unless-stopped
 
 volumes:
