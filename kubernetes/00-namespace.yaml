@@ -1,0 +1,7 @@
+# Espace de noms : tous les objets Kubernetes de Legrand$ sont rangés ici
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: legrand
+  labels:
+    marque: legrand

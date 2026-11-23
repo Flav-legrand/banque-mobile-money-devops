@@ -1,0 +1,32 @@
+# Mise à l'échelle automatique (HPA) : si le CPU moyen dépasse 70 %,
+# Kubernetes ajoute des copies du service (jusqu'à 3), puis les retire quand la charge baisse.
+# Les mesures CPU viennent de metrics-server, installé avec k3s.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: comptes
+  namespace: legrand
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: comptes}
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: virements
+  namespace: legrand
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: virements}
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}

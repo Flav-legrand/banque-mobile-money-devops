@@ -1,0 +1,62 @@
+# Base de données PostgreSQL : un StatefulSet (identité et disque stables)
+# Le disque (PersistentVolumeClaim) survit aux redémarrages et aux mises à jour du pod.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: legrand
+  labels: {app: postgres, marque: legrand}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres, marque: legrand}
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16
+        ports:
+          - containerPort: 5432
+        env:
+          - name: POSTGRES_USER
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_USER}}
+          - name: POSTGRES_PASSWORD
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_PASSWORD}}
+          - name: POSTGRES_DB
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_DB}}
+          - name: PGDATA
+            value: /var/lib/postgresql/data/pgdata
+        readinessProbe:
+          exec:
+            command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\""]
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: "1", memory: 384Mi}
+        volumeMounts:
+          - name: donnees-pg
+            mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees-pg
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path        # stockage fourni par défaut avec k3s
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: legrand
+spec:
+  selector: {app: postgres}
+  ports:
+    - port: 5432
+      targetPort: 5432

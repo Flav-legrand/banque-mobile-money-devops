@@ -1,0 +1,35 @@
+# INTERFACE Legrand$ : React servi par Nginx
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interface
+  namespace: legrand
+  labels: {app: interface, marque: legrand}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: interface}
+  template:
+    metadata:
+      labels: {app: interface, marque: legrand}
+    spec:
+      containers:
+      - name: interface
+        image: ghcr.io/flav-legrand/banque-interface:IMAGE_TAG   # tag remplacé par le pipeline (SHA du commit)
+        imagePullPolicy: IfNotPresent
+        ports:
+          - containerPort: 80
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 500m, memory: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: interface
+  namespace: legrand
+spec:
+  selector: {app: interface}
+  ports:
+    - port: 80
+      targetPort: 80

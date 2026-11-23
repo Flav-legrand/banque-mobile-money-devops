@@ -1,0 +1,57 @@
+# Service COMPTES : comptes bancaires et soldes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: comptes
+  namespace: legrand
+  labels: {app: comptes, marque: legrand}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: comptes}
+  template:
+    metadata:
+      labels: {app: comptes, marque: legrand}
+    spec:
+      # Attend que PostgreSQL accepte les connexions avant de démarrer le service
+      initContainers:
+        - name: attendre-postgres
+          image: postgres:16
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo 'attente de postgres'; sleep 2; done"]
+      containers:
+      - name: comptes
+        image: ghcr.io/flav-legrand/banque-comptes:IMAGE_TAG   # tag remplacé par le pipeline (SHA du commit)
+        imagePullPolicy: IfNotPresent
+        ports:
+          - containerPort: 8000
+        env:
+          - name: POSTGRES_USER
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_USER}}
+          - name: POSTGRES_PASSWORD
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_PASSWORD}}
+          - name: POSTGRES_DB
+            valueFrom: {secretKeyRef: {name: legrand-secrets, key: POSTGRES_DB}}
+          - name: DATABASE_URL
+            value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+        readinessProbe:                    # prêt à recevoir du trafic ?
+          httpGet: {path: /sante, port: 8000}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:                     # toujours vivant ? sinon Kubernetes le redémarre
+          httpGet: {path: /sante, port: 8000}
+          initialDelaySeconds: 20
+          periodSeconds: 20
+        resources:
+          requests: {cpu: 50m, memory: 96Mi}
+          limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: comptes
+  namespace: legrand
+spec:
+  selector: {app: comptes}
+  ports:
+    - port: 8000
+      targetPort: 8000

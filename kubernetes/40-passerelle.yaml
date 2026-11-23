@@ -1,0 +1,70 @@
+# PASSERELLE : le même Nginx que dans le projet Docker (gateway/nginx.conf),
+# chargé depuis une ConfigMap « passerelle-config » créée par le pipeline.
+# Les noms auth, comptes, virements... sont ici les Services Kubernetes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: passerelle
+  namespace: legrand
+  labels: {app: passerelle, marque: legrand}
+spec:
+  replicas: 2                                  # 2 copies : pas de coupure pendant une mise à jour
+  selector:
+    matchLabels: {app: passerelle}
+  template:
+    metadata:
+      labels: {app: passerelle, marque: legrand}
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        ports:
+          - containerPort: 80
+        readinessProbe:
+          httpGet: {path: /statut, port: 80}
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /statut, port: 80}
+          initialDelaySeconds: 10
+          periodSeconds: 20
+        resources:
+          requests: {cpu: 20m, memory: 16Mi}
+          limits: {cpu: 300m, memory: 64Mi}
+        volumeMounts:
+          - name: config
+            mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: config
+          configMap:
+            name: passerelle-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: passerelle
+  namespace: legrand
+spec:
+  selector: {app: passerelle}
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# Entrée publique : Traefik (installé avec k3s) reçoit le trafic du port 80
+# du serveur et l'envoie à la passerelle.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: legrand
+  namespace: legrand
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: passerelle
+                port:
+                  number: 80

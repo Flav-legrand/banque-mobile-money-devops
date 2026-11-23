@@ -1,0 +1,83 @@
+# Projet 2 : déploiement de Legrand$ sur Kubernetes (k3s sur AWS EC2)
+# Se lance automatiquement quand le pipeline Docker (tests + images) a réussi sur main,
+# ou à la main depuis l'onglet Actions (« Run workflow »).
+name: Deploiement Kubernetes (k3s)
+
+on:
+  workflow_run:
+    workflows: ["CI-CD Banque Mobile Money"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploiement-k8s     # jamais deux déploiements en même temps
+
+jobs:
+  deployer-k8s:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      # Images immuables : on déploie exactement les images construites pour ce commit
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Récupérer le code du commit testé
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Mettre le tag des images dans les manifestes
+        run: |
+          sed -i "s/IMAGE_TAG/${TAG}/g" kubernetes/*.yaml
+          grep -h "image:" kubernetes/*.yaml
+
+      - name: Vérifier la syntaxe des manifestes
+        run: |
+          pip install -q pyyaml
+          python -c "import yaml,glob; [list(yaml.safe_load_all(open(f))) for f in glob.glob('kubernetes/*.yaml')]; print('YAML OK')"
+
+      - name: Copier les manifestes sur le serveur k3s
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.K8S_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "kubernetes/*.yaml,gateway/nginx.conf"
+          target: "/home/ubuntu/legrand-k8s"
+          rm: true
+
+      - name: Appliquer sur le cluster
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          PG_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        with:
+          host: ${{ secrets.K8S_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: PG_PASSWORD,ADMIN_PASSWORD
+          command_timeout: 15m
+          script: |
+            set -e
+            export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+            cd /home/ubuntu/legrand-k8s
+            kubectl apply -f kubernetes/00-namespace.yaml
+            # Secret (mots de passe) et ConfigMap (nginx.conf) : créés ou mis à jour
+            kubectl -n legrand create secret generic legrand-secrets \
+              --from-literal=POSTGRES_USER=banque \
+              --from-literal=POSTGRES_PASSWORD="$PG_PASSWORD" \
+              --from-literal=POSTGRES_DB=banque \
+              --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+              --dry-run=client -o yaml | kubectl apply -f -
+            kubectl -n legrand create configmap passerelle-config \
+              --from-file=default.conf=gateway/nginx.conf \
+              --dry-run=client -o yaml | kubectl apply -f -
+            kubectl apply -f kubernetes/
+            # La passerelle relit sa configuration ; auth relit le mot de passe admin
+            kubectl -n legrand rollout restart deployment/passerelle deployment/auth
+            kubectl -n legrand rollout status statefulset/postgres --timeout=300s
+            for d in auth comptes virements mobile-money interface passerelle; do
+              kubectl -n legrand rollout status deployment/$d --timeout=300s
+            done
+            kubectl -n legrand get pods,svc,ingress,hpa
+            sleep 5
+            curl -sf http://localhost/statut && echo && echo "DEPLOIEMENT KUBERNETES OK"
