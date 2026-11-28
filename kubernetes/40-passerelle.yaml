@@ -50,17 +50,25 @@ spec:
     - port: 80
       targetPort: 80
 ---
-# Entrée publique : Traefik (installé avec k3s) reçoit le trafic du port 80
-# du serveur et l'envoie à la passerelle.
+# Entrée publique : Traefik (installé avec k3s) reçoit le trafic HTTPS (port 443)
+# pour le domaine DuckDNS, avec un certificat Let's Encrypt (voir 05-traefik-https.yaml),
+# et l'envoie à la passerelle. DOMAINE_K8S est remplacé par le pipeline.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: legrand
   namespace: legrand
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts: [DOMAINE_K8S]
   rules:
-    - http:
+    - host: DOMAINE_K8S
+      http:
         paths:
           - path: /
             pathType: Prefix
