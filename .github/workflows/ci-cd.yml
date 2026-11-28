@@ -6,6 +6,9 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  DOMAINE: legrand-banque.duckdns.org   # sous-domaine DuckDNS du serveur Docker (HTTPS)
+
 jobs:
   # ===================== 1. CI : construire et TESTER =====================
   tests:
@@ -98,7 +101,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "docker-compose.prod.yml,gateway/nginx.conf"
+          source: "docker-compose.prod.yml,gateway/nginx.conf,gateway/Caddyfile"
           target: "/home/ubuntu/banque"
 
       - name: Mettre à jour la plateforme sur le serveur
@@ -109,13 +112,20 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             cd /home/ubuntu/banque
-            printf "POSTGRES_USER=banque\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=banque\nADMIN_PASSWORD=%s\n" "${{ secrets.POSTGRES_PASSWORD }}" "${{ secrets.ADMIN_PASSWORD }}" > .env
+            printf "POSTGRES_USER=banque\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=banque\nADMIN_PASSWORD=%s\nDOMAINE=%s\n" "${{ secrets.POSTGRES_PASSWORD }}" "${{ secrets.ADMIN_PASSWORD }}" "${{ env.DOMAINE }}" > .env
             chmod 600 .env
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             docker compose -f docker-compose.prod.yml pull
             docker logout ghcr.io
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker compose -f docker-compose.prod.yml up -d --force-recreate passerelle   # relit nginx.conf
+            docker compose -f docker-compose.prod.yml up -d --force-recreate passerelle https   # relit nginx.conf et Caddyfile
             docker image prune -f
-            sleep 10
-            curl -sf http://localhost/statut && curl -sf -o /dev/null http://localhost/ && echo "DEPLOIEMENT OK"
+            # Vérification en HTTPS : la 1re fois, Caddy met quelques secondes à obtenir le certificat
+            D="${{ env.DOMAINE }}"
+            for i in $(seq 1 24); do
+              if curl -sf --resolve "$D:443:127.0.0.1" "https://$D/statut" && curl -sf -o /dev/null --resolve "$D:443:127.0.0.1" "https://$D/"; then
+                echo && echo "DEPLOIEMENT OK : https://$D"; exit 0
+              fi
+              sleep 5
+            done
+            docker compose -f docker-compose.prod.yml logs --tail=40 https; exit 1
