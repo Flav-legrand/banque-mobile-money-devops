@@ -19,6 +19,7 @@ jobs:
     env:
       # Images immuables : on déploie exactement les images construites pour ce commit
       TAG: ${{ github.event.workflow_run.head_sha || 'latest' }}
+      DOMAINE_K8S: legrand-k8s.duckdns.org   # sous-domaine DuckDNS du serveur k3s (HTTPS)
     steps:
       - name: Récupérer le code du commit testé
         uses: actions/checkout@v4
@@ -27,8 +28,8 @@ jobs:
 
       - name: Mettre le tag des images dans les manifestes
         run: |
-          sed -i "s/IMAGE_TAG/${TAG}/g" kubernetes/*.yaml
-          grep -h "image:" kubernetes/*.yaml
+          sed -i "s/IMAGE_TAG/${TAG}/g; s/DOMAINE_K8S/${DOMAINE_K8S}/g" kubernetes/*.yaml
+          grep -h -e "image:" -e "host:" kubernetes/*.yaml
 
       - name: Vérifier la syntaxe des manifestes
         run: |
@@ -49,12 +50,13 @@ jobs:
         uses: appleboy/ssh-action@v1.0.3
         env:
           PG_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DOMAINE_K8S: ${{ env.DOMAINE_K8S }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         with:
           host: ${{ secrets.K8S_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: PG_PASSWORD,ADMIN_PASSWORD
+          envs: PG_PASSWORD,ADMIN_PASSWORD,DOMAINE_K8S
           command_timeout: 15m
           script: |
             set -e
@@ -86,8 +88,16 @@ jobs:
               kubectl -n legrand rollout status deployment/$d --timeout=300s
             done
             kubectl -n legrand get pods,svc,ingress,hpa
-            sleep 5
-            curl -sf http://localhost/statut && echo && echo "DEPLOIEMENT KUBERNETES OK"
+            # Vérification en HTTPS (la 1re fois : Traefik redémarre et obtient le certificat)
+            D="$DOMAINE_K8S"
+            for i in $(seq 1 36); do
+              if curl -sf --resolve "$D:443:127.0.0.1" "https://$D/statut"; then
+                echo && echo "DEPLOIEMENT KUBERNETES OK : https://$D"; exit 0
+              fi
+              sleep 5
+            done
+            kubectl -n kube-system logs deployment/traefik --tail=40 || true
+            exit 1
 
       - name: Diagnostic en cas d'échec
         if: failure()
