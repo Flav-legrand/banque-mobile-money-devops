@@ -3,7 +3,11 @@
 Application bancaire de la marque **Legrand** : comptes, virements et passerelle Mobile Money
 (MTN MoMo / Airtel Money, Congo-Brazzaville), construite en microservices avec une chaîne DevOps complète.
 
-**En production :** http://13.60.228.137 (AWS EC2, région eu-north-1)
+**En production (HTTPS, certificats Let's Encrypt) :**
+- Projet 1 — Docker : https://legrand-banque.duckdns.org
+- Projet 2 — Kubernetes (k3s) : https://legrand-k8s.duckdns.org
+
+(AWS EC2, région eu-north-1 ; sous-domaines gratuits DuckDNS)
 
 ## Architecture
 
@@ -35,6 +39,10 @@ Nginx interroge le service auth (`auth_request`) avant chaque requête. Sans jet
    mots de passe hachés (PBKDF2), limitation des tentatives de connexion (Nginx)
 
 10. Projet 2 : la même plateforme orchestrée avec **Kubernetes** (k3s sur AWS EC2) (fait)
+11. HTTPS (fait) : sous-domaines DuckDNS + certificats Let's Encrypt obtenus et renouvelés automatiquement
+    - Docker : **Caddy** devant la passerelle Nginx (`gateway/Caddyfile`), ports 80 → 443
+    - Kubernetes : **Traefik** de k3s avec un résolveur ACME (`kubernetes/05-traefik-https.yaml`) et un Ingress TLS
+    - Tout le trafic `http://` est redirigé vers `https://` ; le pipeline vérifie le site en HTTPS après chaque déploiement
 
 ## Projet 2 — Kubernetes (`kubernetes/`)
 
