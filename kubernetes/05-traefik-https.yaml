@@ -1,0 +1,21 @@
+# HTTPS du projet Kubernetes : on configure le Traefik installé par k3s.
+# - « letsencrypt » : Traefik obtient et renouvelle tout seul les certificats (défi HTTP-01)
+# - les certificats sont gardés sur un petit disque (/data/acme.json)
+# - tout le trafic http:// est redirigé vers https://
+# k3s relance Traefik automatiquement quand ce fichier change.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    additionalArguments:
+      - "--certificatesresolvers.letsencrypt.acme.storage=/data/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+    persistence:
+      enabled: true
+      size: 128Mi

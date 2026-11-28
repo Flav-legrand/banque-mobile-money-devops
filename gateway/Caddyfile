@@ -1,0 +1,9 @@
+# HTTPS du projet Docker : Caddy obtient et renouvelle TOUT SEUL le certificat
+# Let's Encrypt pour le domaine DuckDNS (variable DOMAINE, lue dans .env).
+# Il redirige aussi http:// vers https://, puis transmet tout à la passerelle Nginx.
+# Sans DOMAINE (ex. en local), Caddy sert simplement en HTTP sur le port 80.
+{$DOMAINE::80} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy passerelle:80
+}

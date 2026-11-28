@@ -68,11 +68,25 @@ services:
     image: ghcr.io/flav-legrand/banque-interface:latest
     restart: unless-stopped
 
-  # ---- Passerelle API (Nginx) : seule porte d'entrée ----
-  passerelle:
-    image: nginx:1.27-alpine
+  # ---- HTTPS : Caddy reçoit le trafic d'Internet (ports 80 et 443) ----
+  # Certificat Let's Encrypt automatique pour ${DOMAINE} (sous-domaine DuckDNS).
+  https:
+    image: caddy:2-alpine
     ports:
-      - "80:80"                        # http://IP-DU-SERVEUR
+      - "80:80"                        # http:// → redirigé vers https://
+      - "443:443"                      # https://DOMAINE
+    environment:
+      DOMAINE: ${DOMAINE:-}
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data              # certificats gardés entre deux déploiements
+    depends_on:
+      - passerelle
+    restart: unless-stopped
+
+  # ---- Passerelle API (Nginx) : seule porte vers les microservices ----
+  passerelle:
+    image: nginx:1.27-alpine           # plus de port public : Caddy est devant
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -85,3 +99,4 @@ services:
 
 volumes:
   donnees_pg:                          # volume nommé = disque persistant
+  certificats:                         # certificats HTTPS de Caddy
