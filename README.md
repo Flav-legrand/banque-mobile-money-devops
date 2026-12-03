@@ -3,11 +3,17 @@
 Application bancaire de la marque **Legrand** : comptes, virements et passerelle Mobile Money
 (MTN MoMo / Airtel Money, Congo-Brazzaville), construite en microservices avec une chaîne DevOps complète.
 
-**En production (HTTPS, certificats Let's Encrypt) :**
-- Projet 1 — Docker : https://legrand-banque.duckdns.org
-- Projet 2 — Kubernetes (k3s) : https://legrand-k8s.duckdns.org
+[![CI-CD](https://github.com/Flav-legrand/banque-mobile-money-devops/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Flav-legrand/banque-mobile-money-devops/actions/workflows/ci-cd.yml)
+[![Kubernetes](https://github.com/Flav-legrand/banque-mobile-money-devops/actions/workflows/deploy-k8s.yml/badge.svg)](https://github.com/Flav-legrand/banque-mobile-money-devops/actions/workflows/deploy-k8s.yml)
 
-(AWS EC2, région eu-north-1 ; sous-domaines gratuits DuckDNS)
+| Version | Adresse (HTTPS Let's Encrypt) | Hébergement |
+|---|---|---|
+| Projet 1 — Docker Compose | **https://legrand-banque.duckdns.org** | AWS EC2, Caddy en frontal |
+| Projet 2 — Kubernetes (k3s) | **https://legrand-k8s.duckdns.org** | AWS EC2 t3.small, Traefik + cert-manager |
+
+Le cluster k3s héberge aussi la démo de [Legrand GRC](https://github.com/Flav-legrand/legrand-grc) : https://grc.legrand-k8s.duckdns.org
+
+![Tableau de bord Legrand$](docs/captures/02-tableau-de-bord.png)
 
 ## Architecture
 
@@ -39,10 +45,7 @@ Nginx interroge le service auth (`auth_request`) avant chaque requête. Sans jet
    mots de passe hachés (PBKDF2), limitation des tentatives de connexion (Nginx)
 
 10. Projet 2 : la même plateforme orchestrée avec **Kubernetes** (k3s sur AWS EC2) (fait)
-11. HTTPS (fait) : sous-domaines DuckDNS + certificats Let's Encrypt obtenus et renouvelés automatiquement
-    - Docker : **Caddy** devant la passerelle Nginx (`gateway/Caddyfile`), ports 80 → 443
-    - Kubernetes : **Traefik** de k3s avec un résolveur ACME (`kubernetes/05-traefik-https.yaml`) et un Ingress TLS
-    - Tout le trafic `http://` est redirigé vers `https://` ; le pipeline vérifie le site en HTTPS après chaque déploiement
+11. HTTPS partout (fait) : Caddy + Let's Encrypt pour Docker, cert-manager pour k3s, noms DuckDNS mis à jour automatiquement
 
 ## Projet 2 — Kubernetes (`kubernetes/`)
 
@@ -72,6 +75,17 @@ kubectl -n legrand rollout undo deploy/comptes    # revenir à la version préc�
 kubectl -n legrand scale deploy/interface --replicas=2
 ```
 
+## Captures
+
+| | |
+|---|---|
+| ![Connexion](docs/captures/01-connexion.png) | ![Comptes](docs/captures/03-comptes.png) |
+| ![Virements](docs/captures/04-virements.png) | ![Mobile Money](docs/captures/05-mobile-money.png) |
+| ![Agents](docs/captures/06-agents.png) | ![GitHub Actions](docs/captures/07-github-actions.jpg) |
+| ![Pipeline Docker](docs/captures/08-pipeline-ci-cd.jpg) | ![Pipeline Kubernetes](docs/captures/09-pipeline-k8s.jpg) |
+
+Guide complet (Word/PDF) et présentation : `Legrand_Guide_CICD_Docker_Kubernetes` et `Legrand_Projet_DevOps_Presentation`.
+
 ## Lancer en local
 
 ```bash
@@ -96,6 +110,12 @@ Pour modifier l'interface avec rechargement instantané : `cd frontend && npm in
 2. **publier-images** : publie les 5 images (`auth`, `comptes`, `virements`, `mobile-money`, `interface`) sur GitHub Container Registry.
 3. **deployer-ec2** : se connecte en SSH au serveur EC2, télécharge les nouvelles images et redémarre la plateforme.
 
-Secrets GitHub nécessaires : `EC2_HOST`, `EC2_SSH_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`,
+Variable GitHub : `DOMAINE_DOCKER` (ex. `legrand-banque.duckdns.org`).
+Secrets GitHub nécessaires : `DUCKDNS_TOKEN`, `EC2_HOST`, `EC2_SSH_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`,
 et `K8S_HOST` (adresse IP du serveur k3s) pour le projet 2
 (mot de passe du compte `admin` ; lettres, chiffres, `-` `_` `.` uniquement).
+
+---
+
+**Auteur :** Elyse Flav-Legrand Mongouo — Ingénieur en Génie Numérique et Concepteur de solutions numériques · [Portfolio](https://mongouo-portfolio.mongouoflav.workers.dev/) · GitHub [Flav-legrand](https://github.com/Flav-legrand)
+Projets liés : [Legrand GRC](https://github.com/Flav-legrand/legrand-grc) · [Legrand SOC](https://github.com/Flav-legrand/legrand-soc) · [Legrand$ Analytics](https://github.com/Flav-legrand/legrand-analytics)
